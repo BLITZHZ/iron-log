@@ -105,6 +105,35 @@ function App() {
     }))
   }
 
+  function renameExercise(id) {
+    const exercise = workout.exercises.find((ex) => ex.id === id)
+    if (!exercise) return
+
+    const name = prompt('Новое название упражнения:', exercise.name)
+    if (!name?.trim()) return
+
+    updateExercise(id, 'name', name.trim())
+  }
+
+  function moveExercise(id, direction) {
+    setWorkout((prev) => {
+      const currentIndex = prev.exercises.findIndex((ex) => ex.id === id)
+      const nextIndex = currentIndex + direction
+
+      if (currentIndex === -1 || nextIndex < 0 || nextIndex >= prev.exercises.length) {
+        return prev
+      }
+
+      const exercises = [...prev.exercises]
+      ;[exercises[currentIndex], exercises[nextIndex]] = [
+        exercises[nextIndex],
+        exercises[currentIndex],
+      ]
+
+      return { ...prev, exercises }
+    })
+  }
+
   function updateReps(id, index, value) {
     setWorkout((prev) => ({
       ...prev,
@@ -320,6 +349,26 @@ function App() {
                           {String(index + 1).padStart(2, '0')}
                         </span>
                         <h3>{ex.name}</h3>
+                      </div>
+
+                      <div className="set-actions">
+                        <button onClick={() => renameExercise(ex.id)}>
+                          Изменить название
+                        </button>
+                        <button
+                          onClick={() => moveExercise(ex.id, -1)}
+                          disabled={index === 0}
+                          aria-label={`Переместить ${ex.name} выше`}
+                        >
+                          ↑ Выше
+                        </button>
+                        <button
+                          onClick={() => moveExercise(ex.id, 1)}
+                          disabled={index === workout.exercises.length - 1}
+                          aria-label={`Переместить ${ex.name} ниже`}
+                        >
+                          ↓ Ниже
+                        </button>
                       </div>
 
                       <label className="weight-label">
