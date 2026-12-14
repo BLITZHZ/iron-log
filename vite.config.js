@@ -3,6 +3,7 @@ import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
+    base: '/iron-log/',
   plugins: [
     react(),
     VitePWA({
@@ -14,8 +15,8 @@ export default defineConfig({
         theme_color: '#111318',
         background_color: '#111318',
         display: 'standalone',
-        start_url: '/',
-        scope: '/',
+        start_url: '/iron-log/',
+        scope: '/iron-log/',
         icons: [
           {
             src: '/iron-log.svg',
