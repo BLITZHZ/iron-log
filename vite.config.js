@@ -19,7 +19,7 @@ export default defineConfig({
         scope: '/iron-log/',
         icons: [
           {
-            src: '/iron-log.svg',
+            src:  '/iron-log/iron-log.svg',
             sizes: 'any',
             type: 'image/svg+xml',
             purpose: 'any maskable',
