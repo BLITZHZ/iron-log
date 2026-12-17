@@ -100,6 +100,7 @@ function App() {
   const [tab, setTab] = useState('workout')
   const [selectedProgramId, setSelectedProgramId] = useState(null)
   const importFileRef = useRef(null)
+  const [dialog, setDialog] = useState(null)
 
   useEffect(() => {
     localStorage.setItem('iron-program', JSON.stringify(programs))
@@ -113,6 +114,27 @@ function App() {
     if (workout) localStorage.setItem('iron-current', JSON.stringify(workout))
     else localStorage.removeItem('iron-current')
   }, [workout])
+
+
+  function showNotice(title, message) {
+    setDialog({ type: 'notice', title, message, confirmText: 'Понятно' })
+  }
+
+  function showConfirm(title, message, onConfirm, options = {}) {
+    setDialog({
+      type: 'confirm',
+      title,
+      message,
+      onConfirm,
+      confirmText: options.confirmText || 'Подтвердить',
+      danger: Boolean(options.danger),
+    })
+  }
+
+  function closeDialog() {
+    setDialog(null)
+  }
+
 
 
   function exportBackup() {
@@ -136,7 +158,7 @@ function App() {
     link.click()
     link.remove()
     URL.revokeObjectURL(url)
-    alert('Резервная копия создана. Проверь папку «Загрузки».')
+    showNotice('Резервная копия готова', 'Файл сохранён. Проверь папку «Загрузки».')
   }
 
   function importBackup(event) {
@@ -156,32 +178,37 @@ function App() {
               Array.isArray(backup.currentWorkout.exercises)))
 
         if (!valid) {
-          alert('Этот файл не похож на резервную копию IRON LOG. Данные не изменены.')
+          showNotice('Не удалось импортировать', 'Этот файл не похож на резервную копию IRON LOG. Данные не изменены.')
           return
         }
 
-        if (!confirm('Импорт заменит текущие программы, историю и незавершённую тренировку данными из файла. Продолжить?')) return
+        showConfirm(
+          'Восстановить данные?',
+          'Импорт заменит текущие программы, историю и незавершённую тренировку данными из файла.',
+          () => {
+            const restoredPrograms = migratePrograms(backup.programs)
+            const restoredHistory = backup.history
+            const restoredWorkout = backup.currentWorkout ?? null
 
-        const restoredPrograms = migratePrograms(backup.programs)
-        const restoredHistory = backup.history
-        const restoredWorkout = backup.currentWorkout ?? null
+            localStorage.setItem('iron-program', JSON.stringify(restoredPrograms))
+            localStorage.setItem('iron-history', JSON.stringify(restoredHistory))
+            if (restoredWorkout) {
+              localStorage.setItem('iron-current', JSON.stringify(restoredWorkout))
+            } else {
+              localStorage.removeItem('iron-current')
+            }
 
-        localStorage.setItem('iron-program', JSON.stringify(restoredPrograms))
-        localStorage.setItem('iron-history', JSON.stringify(restoredHistory))
-        if (restoredWorkout) {
-          localStorage.setItem('iron-current', JSON.stringify(restoredWorkout))
-        } else {
-          localStorage.removeItem('iron-current')
-        }
-
-        setPrograms(restoredPrograms)
-        setHistory(restoredHistory)
-        setWorkout(restoredWorkout)
-        setSelectedProgramId(null)
-        setTab('workout')
-        alert('Данные успешно восстановлены.')
+            setPrograms(restoredPrograms)
+            setHistory(restoredHistory)
+            setWorkout(restoredWorkout)
+            setSelectedProgramId(null)
+            setTab('workout')
+            showNotice('Данные восстановлены', 'Программы, история и текущая тренировка успешно загружены.')
+          },
+          { confirmText: 'Импортировать', danger: true }
+        )
       } catch {
-        alert('Не удалось прочитать файл. Данные не изменены.')
+        showNotice('Ошибка файла', 'Не удалось прочитать файл. Данные не изменены.')
       } finally {
         event.target.value = ''
       }
@@ -193,9 +220,15 @@ function App() {
 
   function startWorkout(program) {
     if (!program) return
-    if (workout && !confirm('Уже есть незавершённая тренировка. Заменить её новой?')) return
-    setWorkout(createWorkout(program))
-    setTab('workout')
+    const begin = () => {
+      setWorkout(createWorkout(program))
+      setTab('workout')
+    }
+    if (workout) {
+      showConfirm('Заменить тренировку?', 'Уже есть незавершённая тренировка. Она будет заменена новой.', begin, { confirmText: 'Заменить', danger: true })
+      return
+    }
+    begin()
   }
 
   function updateExercise(id, field, value) {
@@ -259,21 +292,24 @@ function App() {
   }
 
   function finishWorkout() {
-    if (!confirm('Завершить тренировку и сохранить результат?')) return
-    setHistory((prev) => [workout, ...prev])
-    setWorkout(null)
-    setTab('history')
+    showConfirm('Завершить тренировку?', 'Сохранить результат в историю тренировок?', () => {
+      setHistory((prev) => [workout, ...prev])
+      setWorkout(null)
+      setTab('history')
+    }, { confirmText: 'Завершить' })
   }
 
   function cancelWorkout() {
-    if (!confirm('Отменить текущую тренировку?')) return
-    setWorkout(null)
+    showConfirm('Отменить тренировку?', 'Текущая тренировка и незаписанные результаты будут удалены.', () => {
+      setWorkout(null)
+    }, { confirmText: 'Отменить тренировку', danger: true })
   }
 
   function deleteWorkout(item) {
     const date = new Date(item.date).toLocaleString('ru-RU')
-    if (!confirm(`Удалить тренировку ${item.type} от ${date}? Это действие нельзя отменить.`)) return
-    setHistory((prev) => prev.filter((saved) => saved !== item))
+    showConfirm('Удалить тренировку?', `Тренировка «${item.type}» от ${date} будет удалена. Это действие нельзя отменить.`, () => {
+      setHistory((prev) => prev.filter((saved) => saved !== item))
+    }, { confirmText: 'Удалить', danger: true })
   }
 
   function createProgram() {
@@ -292,12 +328,13 @@ function App() {
 
   function deleteProgram(program) {
     if (programs.length <= 1) {
-      alert('Нельзя удалить последнюю программу. Сначала создай другую.')
+      showNotice('Нельзя удалить программу', 'Сначала создай другую программу. Последнюю программу удалить нельзя.')
       return
     }
-    if (!confirm(`Удалить программу «${program.name}»? История тренировок останется без изменений.`)) return
-    setPrograms((prev) => prev.filter((item) => item.id !== program.id))
-    if (selectedProgramId === program.id) setSelectedProgramId(null)
+    showConfirm('Удалить программу?', `Программа «${program.name}» будет удалена. История тренировок останется без изменений.`, () => {
+      setPrograms((prev) => prev.filter((item) => item.id !== program.id))
+      if (selectedProgramId === program.id) setSelectedProgramId(null)
+    }, { confirmText: 'Удалить', danger: true })
   }
 
   function addProgramExercise(programId) {
@@ -319,10 +356,11 @@ function App() {
   }
 
   function removeProgramExercise(programId, index) {
-    if (!confirm('Удалить упражнение из программы?')) return
-    setPrograms((prev) => prev.map((item) => item.id === programId
-      ? { ...item, exercises: item.exercises.filter((_, i) => i !== index) }
-      : item))
+    showConfirm('Удалить упражнение?', 'Упражнение будет удалено из этой программы. Уже сохранённая история не изменится.', () => {
+      setPrograms((prev) => prev.map((item) => item.id === programId
+        ? { ...item, exercises: item.exercises.filter((_, i) => i !== index) }
+        : item))
+    }, { confirmText: 'Удалить', danger: true })
   }
 
   function moveProgramExercise(programId, index, direction) {
@@ -515,6 +553,36 @@ function App() {
         <button className={tab === 'program' ? 'nav-active' : ''} onClick={() => { setTab('program'); setSelectedProgramId(null) }}><span>☷</span>Программа</button>
         <button className={tab === 'history' ? 'nav-active' : ''} onClick={() => setTab('history')}><span>◷</span>История</button>
       </nav>
+
+      {dialog && (
+        <div className="dialog-backdrop" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) closeDialog()
+        }}>
+          <section className="iron-dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+            <div className={`dialog-mark ${dialog.danger ? 'dialog-mark-danger' : ''}`}>
+              {dialog.danger ? '!' : 'IL'}
+            </div>
+            <h2 id="dialog-title">{dialog.title}</h2>
+            <p>{dialog.message}</p>
+            <div className="dialog-actions">
+              {dialog.type === 'confirm' && (
+                <button className="dialog-button dialog-cancel" onClick={closeDialog}>Отмена</button>
+              )}
+              <button
+                autoFocus
+                className={`dialog-button ${dialog.danger ? 'dialog-danger' : 'dialog-primary'}`}
+                onClick={() => {
+                  const action = dialog.onConfirm
+                  closeDialog()
+                  if (action) action()
+                }}
+              >
+                {dialog.confirmText || 'Понятно'}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   )
 }
