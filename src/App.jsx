@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import './App.css'
 
 const initialProgram = {
@@ -99,6 +99,7 @@ function App() {
 
   const [tab, setTab] = useState('workout')
   const [selectedProgramId, setSelectedProgramId] = useState(null)
+  const importFileRef = useRef(null)
 
   useEffect(() => {
     localStorage.setItem('iron-program', JSON.stringify(programs))
@@ -112,6 +113,81 @@ function App() {
     if (workout) localStorage.setItem('iron-current', JSON.stringify(workout))
     else localStorage.removeItem('iron-current')
   }, [workout])
+
+
+  function exportBackup() {
+    const backup = {
+      app: 'IRON LOG',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      programs,
+      history,
+      currentWorkout: workout,
+    }
+
+    const file = new Blob([JSON.stringify(backup, null, 2)], {
+      type: 'application/json',
+    })
+    const url = URL.createObjectURL(file)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `iron-log-backup-${new Date().toISOString().slice(0, 10)}.json`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+    alert('Резервная копия создана. Проверь папку «Загрузки».')
+  }
+
+  function importBackup(event) {
+    const file = event.target.files?.[0]
+    if (!file) return
+
+    const reader = new FileReader()
+    reader.onload = () => {
+      try {
+        const backup = JSON.parse(String(reader.result))
+        const valid =
+          backup?.app === 'IRON LOG' &&
+          Array.isArray(backup.programs) &&
+          Array.isArray(backup.history) &&
+          (backup.currentWorkout === null ||
+            (backup.currentWorkout && typeof backup.currentWorkout === 'object' &&
+              Array.isArray(backup.currentWorkout.exercises)))
+
+        if (!valid) {
+          alert('Этот файл не похож на резервную копию IRON LOG. Данные не изменены.')
+          return
+        }
+
+        if (!confirm('Импорт заменит текущие программы, историю и незавершённую тренировку данными из файла. Продолжить?')) return
+
+        const restoredPrograms = migratePrograms(backup.programs)
+        const restoredHistory = backup.history
+        const restoredWorkout = backup.currentWorkout ?? null
+
+        localStorage.setItem('iron-program', JSON.stringify(restoredPrograms))
+        localStorage.setItem('iron-history', JSON.stringify(restoredHistory))
+        if (restoredWorkout) {
+          localStorage.setItem('iron-current', JSON.stringify(restoredWorkout))
+        } else {
+          localStorage.removeItem('iron-current')
+        }
+
+        setPrograms(restoredPrograms)
+        setHistory(restoredHistory)
+        setWorkout(restoredWorkout)
+        setSelectedProgramId(null)
+        setTab('workout')
+        alert('Данные успешно восстановлены.')
+      } catch {
+        alert('Не удалось прочитать файл. Данные не изменены.')
+      } finally {
+        event.target.value = ''
+      }
+    }
+    reader.readAsText(file)
+  }
 
   const selectedProgram = programs.find((item) => item.id === selectedProgramId) || null
 
@@ -418,6 +494,19 @@ function App() {
             </div>
             {item.exercises.map((ex) => <div className="history-row" key={ex.id}><span>{ex.name}</span><strong>{ex.weight || '—'} кг · {ex.reps.join(' / ')}</strong></div>)}
           </article>)}
+          <section className="backup-card">
+            <h3>Резервная копия</h3>
+            <p className="muted">Сохрани программы, историю и текущую тренировку в файл или восстанови их из ранее созданной копии.</p>
+            <button className="secondary-button" type="button" onClick={exportBackup}>Экспортировать данные</button>
+            <button className="secondary-button" type="button" onClick={() => importFileRef.current?.click()}>Импортировать данные</button>
+            <input
+              ref={importFileRef}
+              className="backup-file-input"
+              type="file"
+              accept=".json,application/json"
+              onChange={importBackup}
+            />
+          </section>
         </>}
       </main>
 

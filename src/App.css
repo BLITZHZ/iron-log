@@ -93,3 +93,8 @@ main { padding: 22px 18px; }
 .empty-program span { color: #92939c; font-size: 11px; }
 @media (max-width: 390px) { .program-exercise-actions { gap: 2px; } .program-exercise-actions button { width: 26px; } .program-row { gap: 7px; } }
 @media (min-width: 700px) { .app { border-left: 1px solid #292a30; border-right: 1px solid #292a30; } }
+
+.backup-card { margin-top: 24px; padding: 17px; border: 1px solid #303138; border-radius: 15px; background: #1b1d22; }
+.backup-card h3 { margin: 0 0 8px; font-size: 16px; }
+.backup-card .secondary-button { display: block; }
+.backup-file-input { display: none; }
