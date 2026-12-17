@@ -23,7 +23,7 @@ export default defineConfig({
               scope: '/iron-log/',
               icons: [
                 {
-  src: '/iron-log/iron-log.png',
+  src: '/iron-log/iron-log-icon.png',
   sizes: '512x512',
   type: 'image/png',
   purpose: 'any',
