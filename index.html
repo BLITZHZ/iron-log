@@ -1,12 +1,45 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./iron-log-icon-192.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>iron-log</title>
+    <meta name="theme-color" content="#111318" />
+    <title>IRON LOG</title>
+    <link rel="preload" as="image" href="./iron-log-icon-192.png" />
+    <script>window.IRON_SPLASH_STARTED_AT = window.performance.now()</script>
+    <style>
+      html, body, #root { min-height: 100%; margin: 0; background: #111318; }
+      #app-splash {
+        position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center;
+        overflow: hidden; background: #111318; color: #f3f3f5;
+        opacity: 1; visibility: visible; transition: opacity 260ms ease, visibility 0s linear 260ms;
+      }
+      #app-splash .splash-content { display: flex; flex-direction: column; align-items: center; transform: translateY(-2vh); }
+      #app-splash img {
+        display: block; width: 112px; height: 112px; border-radius: 25px; object-fit: contain;
+        animation: splash-logo-in 650ms cubic-bezier(.2,.75,.25,1) both;
+      }
+      #app-splash strong {
+        margin-top: 18px; color: #b6f36a; font: 800 17px/1.2 Inter, Arial, sans-serif;
+        letter-spacing: .24em; text-indent: .24em;
+        animation: splash-title-in 520ms ease 130ms both;
+      }
+      html.app-ready #app-splash { opacity: 0; visibility: hidden; pointer-events: none; }
+      @keyframes splash-logo-in { from { opacity: 0; transform: scale(.88); } to { opacity: 1; transform: scale(1); } }
+      @keyframes splash-title-in { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+      @media (prefers-reduced-motion: reduce) {
+        #app-splash, #app-splash img, #app-splash strong { animation: none; transition: none; }
+      }
+    </style>
   </head>
   <body>
+    <div id="app-splash" aria-hidden="true">
+      <div class="splash-content">
+        <img src="./iron-log-icon-192.png" alt="" width="112" height="112" />
+        <strong>IRON LOG</strong>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
