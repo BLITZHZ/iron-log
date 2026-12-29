@@ -21,6 +21,7 @@ public class ExampleInstrumentedTest {
         // Context of the app under test.
         Context appContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
 
-        assertEquals("com.getcapacitor.app", appContext.getPackageName());
+        // Changing the package would isolate upgrades from the existing journal.
+        assertEquals("com.blitzhz.ironlog", appContext.getPackageName());
     }
 }

@@ -1,62 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { Capacitor } from '@capacitor/core'
-import { Directory, Filesystem } from '@capacitor/filesystem'
+import { makeBackup, readBackupFile } from './dataFormat.js'
+import { errorMessage, exportFile, restoreMessage } from './backupFiles.js'
+import { attempt, finish, previousBackup, restore, saveField } from './storage.js'
+import { Recovery } from './Recovery.jsx'
 import './App.css'
-
-const initialProgram = {
-  A: [
-    'Вертикальная тяга',
-    'Горизонтальная тяга',
-    'Жим гантелей лёжа',
-    'Разведения гантелей лёжа',
-    'Сгибание рук на бицепс',
-    'Разгибание руки с гантелью',
-    'Махи гантелями в стороны',
-  ],
-  B: [
-    'Вертикальная тяга',
-    'Горизонтальная тяга',
-    'Жим гантелей на наклонной скамье',
-    'Разведения гантелей лёжа',
-    'Жим ногами',
-    'Сгибание ног',
-    'Жим гантелей сидя',
-    'Разведения на заднюю дельту',
-    'Махи гантелями в стороны',
-  ],
-}
 
 function createId() {
   if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID()
   return `${Date.now()}-${Math.random().toString(16).slice(2)}`
-}
-
-function migratePrograms(saved) {
-  if (Array.isArray(saved)) {
-    return saved
-      .filter((item) => item && typeof item === 'object' && Array.isArray(item.exercises))
-      .map((item) => ({
-        id: item.id || createId(),
-        name: item.name || 'Моя программа',
-        exercises: item.exercises.map((name) => String(name)),
-      }))
-  }
-
-  if (saved && typeof saved === 'object') {
-    return ['A', 'B']
-      .filter((type) => Array.isArray(saved[type]))
-      .map((type) => ({
-        id: type,
-        name: `Программа ${type}`,
-        exercises: saved[type].map((name) => String(name)),
-      }))
-  }
-
-  return ['A', 'B'].map((type) => ({
-    id: type,
-    name: `Программа ${type}`,
-    exercises: [...initialProgram[type]],
-  }))
 }
 
 function createWorkout(program) {
@@ -161,39 +112,8 @@ function ProgressChart({ title, unit, points }) {
   )
 }
 
-function App() {
-  const [programs, setPrograms] = useState(() => {
-    try {
-      return migratePrograms(JSON.parse(localStorage.getItem('iron-program')))
-    } catch {
-      return migratePrograms(null)
-    }
-  })
-
-  const [history, setHistory] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem('iron-history')) || []
-    } catch {
-      return []
-    }
-  })
-
-  const [workout, setWorkout] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem('iron-current')) || null
-    } catch {
-      return null
-    }
-  })
-
-  const [tab, setTab] = useState('workout')
-  const [selectedProgramId, setSelectedProgramId] = useState(null)
-  const [selectedExerciseName, setSelectedExerciseName] = useState('')
-  const [analyticsPeriod, setAnalyticsPeriod] = useState('3m')
-  const [now, setNow] = useState(() => new Date())
-  const importFileRef = useRef(null)
-  const dialogReturnFocusRef = useRef(null)
-  const [dialog, setDialog] = useState(null)
+function App({ initialSession, storage }) {
+  const [session, setSession] = useState(initialSession)
 
   useEffect(() => {
     const startedAt = Number(window.IRON_SPLASH_STARTED_AT) || window.performance.now()
@@ -211,24 +131,54 @@ function App() {
     }
   }, [])
 
-  useEffect(() => {
-    localStorage.setItem('iron-program', JSON.stringify(programs))
-  }, [programs])
+  if (!session.data) return <Recovery storage={storage} session={session} onSession={setSession} />
+  return <Journal storage={storage} session={session} onSession={setSession} />
+}
 
-  useEffect(() => {
-    localStorage.setItem('iron-history', JSON.stringify(history))
-  }, [history])
+function Journal({ storage, session, onSession }) {
+  const { programs, history, currentWorkout: workout } = session.data
+  const [tab, setTab] = useState('workout')
+  const [selectedProgramId, setSelectedProgramId] = useState(null)
+  const [selectedExerciseName, setSelectedExerciseName] = useState('')
+  const [analyticsPeriod, setAnalyticsPeriod] = useState('3m')
+  const [now, setNow] = useState(() => new Date())
+  const importFileRef = useRef(null)
+  const dialogReturnFocusRef = useRef(null)
+  const [dialog, setDialog] = useState(() => {
+    if (!session.recovered) return null
+    const messages = {
+      finished: 'Тренировка уже записана в историю. Повторно завершать её не нужно.',
+      draft: 'Завершение прервалось. Тренировка осталась открытой.',
+      rollback: 'Импорт прервался. Восстановлены данные, которые были до импорта.',
+    }
+    return { type: 'notice', title: 'Восстановление журнала', message: messages[session.recovered], confirmText: 'Понятно' }
+  })
 
-  useEffect(() => {
-    if (workout) localStorage.setItem('iron-current', JSON.stringify(workout))
-    else localStorage.removeItem('iron-current')
-  }, [workout])
+  function persist(action) {
+    const result = attempt(storage, session, action)
+    onSession(result.session)
+    if (result.error) {
+      showNotice('Изменения не сохранены', errorMessage(result.error))
+      return false
+    }
+    return true
+  }
+
+  function update(field, change) {
+    return persist(() => {
+      const value = typeof change === 'function' ? change(session.data[field]) : change
+      return saveField(storage, session, field, value)
+    })
+  }
+
+  const setWorkout = change => update('currentWorkout', change)
+  const setHistory = change => update('history', change)
+  const setPrograms = change => update('programs', change)
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60000)
     return () => window.clearInterval(timer)
   }, [])
-
 
   function showNotice(title, message) {
     rememberDialogFocus()
@@ -285,104 +235,37 @@ function App() {
     return () => document.removeEventListener('keydown', handleDialogKeyDown)
   }, [dialog])
 
-
-
-  async function exportBackup() {
-    const backup = {
-      app: 'IRON LOG',
-      version: 1,
-      exportedAt: new Date().toISOString(),
-      programs,
-      history,
-      currentWorkout: workout,
+  async function exportBackup(beforeImport = false) {
+    try {
+      const backup = beforeImport ? previousBackup(storage) : makeBackup(session.data)
+      const message = await exportFile(backup, beforeImport ? 'before-import' : 'backup')
+      showNotice('Экспорт данных', message)
+    } catch (error) {
+      showNotice('Не удалось сохранить копию', errorMessage(error))
     }
-
-    const fileName = `iron-log-backup-${new Date().toISOString().slice(0, 10)}.json`
-    const contents = JSON.stringify(backup, null, 2)
-
-    if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android') {
-      try {
-        const androidFileName = `iron-log-backup-${new Date().toISOString().replace(/[:.]/g, '-')}.json`
-        const result = await Filesystem.writeFile({
-          path: `IRON LOG/${androidFileName}`,
-          data: contents,
-          directory: Directory.Documents,
-          encoding: 'utf8',
-          recursive: true,
-        })
-        showNotice('Резервная копия готова', `Файл сохранён в «Документы/IRON LOG».\n${result.uri}`)
-      } catch (error) {
-        const reason = error instanceof Error ? error.message : String(error || 'Неизвестная ошибка')
-        showNotice('Не удалось сохранить копию', `Android не сохранил файл. ${reason}`)
-      }
-      return
-    }
-
-    const file = new Blob([contents], { type: 'application/json' })
-    const url = URL.createObjectURL(file)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = fileName
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    URL.revokeObjectURL(url)
-    showNotice('Резервная копия готова', 'Файл создан, проверь загрузки.')
   }
 
-  function importBackup(event) {
+  async function importBackup(event) {
     const file = event.target.files?.[0]
+    event.target.value = ''
     if (!file) return
 
-    const reader = new FileReader()
-    reader.onload = () => {
-      try {
-        const backup = JSON.parse(String(reader.result))
-        const valid =
-          backup?.app === 'IRON LOG' &&
-          Array.isArray(backup.programs) &&
-          Array.isArray(backup.history) &&
-          (backup.currentWorkout === null ||
-            (backup.currentWorkout && typeof backup.currentWorkout === 'object' &&
-              Array.isArray(backup.currentWorkout.exercises)))
-
-        if (!valid) {
-          showNotice('Не удалось импортировать', 'Этот файл не похож на резервную копию IRON LOG. Данные не изменены.')
-          return
-        }
-
-        showConfirm(
-          'Восстановить данные?',
-          'Импорт заменит текущие программы, историю и незавершённую тренировку данными из файла.',
-          () => {
-            const restoredPrograms = migratePrograms(backup.programs)
-            const restoredHistory = backup.history
-            const restoredWorkout = backup.currentWorkout ?? null
-
-            localStorage.setItem('iron-program', JSON.stringify(restoredPrograms))
-            localStorage.setItem('iron-history', JSON.stringify(restoredHistory))
-            if (restoredWorkout) {
-              localStorage.setItem('iron-current', JSON.stringify(restoredWorkout))
-            } else {
-              localStorage.removeItem('iron-current')
-            }
-
-            setPrograms(restoredPrograms)
-            setHistory(restoredHistory)
-            setWorkout(restoredWorkout)
-            setSelectedProgramId(null)
-            setTab('workout')
-            showNotice('Данные восстановлены', 'Программы, история и текущая тренировка успешно загружены.')
-          },
-          { confirmText: 'Импортировать', danger: true }
-        )
-      } catch {
-        showNotice('Ошибка файла', 'Не удалось прочитать файл. Данные не изменены.')
-      } finally {
-        event.target.value = ''
-      }
+    try {
+      const backup = await readBackupFile(file)
+      showConfirm(
+        'Восстановить данные?',
+        restoreMessage(backup) + ' Перед заменой будет сохранён снимок текущего журнала.',
+        () => {
+          if (!persist(() => restore(storage, session, backup))) return
+          setSelectedProgramId(null)
+          setTab('workout')
+          showNotice('Данные восстановлены', 'Предыдущий журнал можно скачать в разделе «История» до следующего импорта.')
+        },
+        { confirmText: 'Импортировать', danger: true }
+      )
+    } catch (error) {
+      showNotice('Не удалось импортировать', errorMessage(error) + ' Данные не изменены.')
     }
-    reader.readAsText(file)
   }
 
   const selectedProgram = programs.find((item) => item.id === selectedProgramId) || null
@@ -390,8 +273,7 @@ function App() {
   function startWorkout(program) {
     if (!program) return
     const begin = () => {
-      setWorkout(createWorkout(program))
-      setTab('workout')
+      if (setWorkout(createWorkout(program))) setTab('workout')
     }
     if (workout) {
       showConfirm('Заменить тренировку?', 'Уже есть незавершённая тренировка. Она будет заменена новой.', begin, { confirmText: 'Заменить', danger: true })
@@ -462,9 +344,7 @@ function App() {
 
   function finishWorkout() {
     showConfirm('Завершить тренировку?', 'Сохранить результат в историю тренировок?', () => {
-      setHistory((prev) => [workout, ...prev])
-      setWorkout(null)
-      setTab('history')
+      if (persist(() => finish(storage, session))) setTab('history')
     }, { confirmText: 'Завершить' })
   }
 
@@ -484,8 +364,7 @@ function App() {
   function createProgram() {
     showInput('Новая программа', 'Введи название программы.', '', (name) => {
       const newProgram = { id: createId(), name, exercises: [] }
-      setPrograms((prev) => [...prev, newProgram])
-      setSelectedProgramId(newProgram.id)
+      if (setPrograms((prev) => [...prev, newProgram])) setSelectedProgramId(newProgram.id)
     }, { confirmText: 'Создать' })
   }
 
@@ -501,7 +380,7 @@ function App() {
       return
     }
     showConfirm('Удалить программу?', `Программа «${program.name}» будет удалена. История тренировок останется без изменений.`, () => {
-      setPrograms((prev) => prev.filter((item) => item.id !== program.id))
+      if (!setPrograms((prev) => prev.filter((item) => item.id !== program.id))) return
       if (selectedProgramId === program.id) setSelectedProgramId(null)
     }, { confirmText: 'Удалить', danger: true })
   }
@@ -770,7 +649,8 @@ function App() {
           <section className="backup-card">
             <h3>Резервная копия</h3>
             <p className="muted">Сохрани программы, историю и текущую тренировку в файл или восстанови их из ранее созданной копии.</p>
-            <button className="secondary-button" type="button" onClick={exportBackup}>Экспортировать данные</button>
+            <button className="secondary-button" type="button" onClick={() => exportBackup()}>Экспортировать данные</button>
+            {session.hasPrevious && <button className="secondary-button" type="button" onClick={() => exportBackup(true)}>Скачать копию до импорта</button>}
             <button className="secondary-button" type="button" onClick={() => importFileRef.current?.click()}>Импортировать данные</button>
             <input
               ref={importFileRef}
