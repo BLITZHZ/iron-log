@@ -36,6 +36,11 @@ function startOfLocalDay(date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate())
 }
 
+function localDayNumber(date) {
+  // Map local calendar dates onto uniform days, independent of DST offsets.
+  return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000
+}
+
 function subtractMonths(date, months) {
   const result = new Date(date)
   const day = result.getDate()
@@ -44,6 +49,10 @@ function subtractMonths(date, months) {
   const lastDay = new Date(result.getFullYear(), result.getMonth() + 1, 0).getDate()
   result.setDate(Math.min(day, lastDay))
   return result
+}
+
+function displayResult(value) {
+  return value === '' || value == null ? '—' : value
 }
 
 function formatMetric(value) {
@@ -453,8 +462,13 @@ function Journal({ storage, session, onSession }) {
     if (difference < 0) result = `▼ ${difference} повторений`
     if (current.weight !== '' && previous.weight !== '') {
       const weightDifference = Number(current.weight) - Number(previous.weight)
-      if (weightDifference > 0) result += ` · вес +${weightDifference} кг`
-      if (weightDifference < 0) result += ` · вес ${weightDifference} кг`
+      if (weightDifference !== 0) {
+        const magnitude = formatMetric(Math.abs(weightDifference))
+        const sign = weightDifference > 0 ? '+' : '-'
+        result += magnitude === '0'
+          ? ` · вес ${weightDifference > 0 ? 'вырос' : 'снизился'} менее чем на 0,1 кг`
+          : ` · вес ${sign}${magnitude} кг`
+      }
     }
     return result
   }
@@ -474,16 +488,14 @@ function Journal({ storage, session, onSession }) {
   const workoutsThisWeek = datedHistory.filter(({ date }) => date >= weekStart && date <= now).length
   const workoutsThisMonth = datedHistory.filter(({ date }) => date >= monthStart && date <= now).length
   const sortedWorkoutDates = datedHistory
-    .map(({ date }) => date.getTime())
-    .filter((timestamp) => timestamp <= now.getTime())
+    .map(({ date }) => date)
+    .filter((date) => date <= now)
     .sort((a, b) => a - b)
-  const observedDays = sortedWorkoutDates.length > 0
-    ? Math.max(1, Math.ceil((sortedWorkoutDates[sortedWorkoutDates.length - 1] - sortedWorkoutDates[0]) / 86400000) + 1)
+  const lastWorkoutDate = sortedWorkoutDates.at(-1) ?? null
+  const observedDays = lastWorkoutDate
+    ? localDayNumber(lastWorkoutDate) - localDayNumber(sortedWorkoutDates[0]) + 1
     : 0
-  const averagePerWeek = observedDays > 0 ? datedHistory.length / (Math.max(7, observedDays) / 7) : 0
-  const lastWorkoutDate = sortedWorkoutDates.length > 0
-    ? new Date(sortedWorkoutDates[sortedWorkoutDates.length - 1])
-    : null
+  const averagePerWeek = sortedWorkoutDates.length / (Math.max(7, observedDays) / 7)
 
   const exerciseLastSeen = new Map()
   datedHistory.forEach(({ item, date }) => {
@@ -575,13 +587,13 @@ function Journal({ storage, session, onSession }) {
                 <div className="sets-list">{ex.reps.map((rep, i) => <div className="set-row" key={i}><span className="set-number">{i + 1}</span><input type="number" inputMode="numeric" placeholder="Повторения" value={rep} onChange={(e) => updateReps(ex.id, i, e.target.value)} /><span className="reps-label">раз</span></div>)}</div>
                 <div className="set-actions"><button onClick={() => addSet(ex.id)}>+ Подход</button><button className="remove-button" onClick={() => removeSet(ex.id)}>− Убрать</button></div>
                 {previousResult(ex.name) && <div className="previous">
-                  <span>ПРЕДЫДУЩИЙ РЕЗУЛЬТАТ</span><strong>{previousResult(ex.name).weight || '—'} кг · {previousResult(ex.name).reps.join(' / ')}</strong>
-                  <span>Текущий результат</span><strong>{ex.weight || '—'} кг · {ex.reps.join(' / ')}</strong>
+                  <span>ПРЕДЫДУЩИЙ РЕЗУЛЬТАТ</span><strong>{displayResult(previousResult(ex.name).weight)} кг · {previousResult(ex.name).reps.join(' / ')}</strong>
+                  <span>Текущий результат</span><strong>{displayResult(ex.weight)} кг · {ex.reps.join(' / ')}</strong>
                   <span>{compareResults(ex, previousResult(ex.name))}</span><span>СРАВНЕНИЕ ПО ПОДХОДАМ</span>
                   {Array.from({ length: Math.max(ex.reps.length, previousResult(ex.name).reps.length) }, (_, i) => {
                     const oldRep = previousResult(ex.name).reps[i]
                     const newRep = ex.reps[i] ?? ''
-                    return <span key={i}>Подход {i + 1}: {oldRep || '—'} → {newRep || '—'} ({compareSet(oldRep, newRep)})</span>
+                    return <span key={i}>Подход {i + 1}: {displayResult(oldRep)} → {displayResult(newRep)} ({compareSet(oldRep, newRep)})</span>
                   })}
                 </div>}
               </article>)}
@@ -644,7 +656,7 @@ function Journal({ storage, session, onSession }) {
             <div className="session-info"><div><h3>{item.type === 'A' || item.type === 'B' ? `Тренировка ${item.type}` : item.type}</h3><span className="muted">{new Date(item.date).toLocaleDateString('ru-RU')}</span></div>
               <button className="delete-icon" type="button" title="Удалить тренировку" aria-label={`Удалить тренировку ${item.type}`} onClick={() => deleteWorkout(item)}>×</button>
             </div>
-            {item.exercises.map((ex) => <div className="history-row" key={ex.id}><span>{ex.name}</span><strong>{ex.weight || '—'} кг · {ex.reps.join(' / ')}</strong></div>)}
+            {item.exercises.map((ex) => <div className="history-row" key={ex.id}><span>{ex.name}</span><strong>{displayResult(ex.weight)} кг · {ex.reps.join(' / ')}</strong></div>)}
           </article>)}
           <section className="backup-card">
             <h3>Резервная копия</h3>

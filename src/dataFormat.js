@@ -21,7 +21,7 @@ const initialProgram = {
   ],
 }
 
-const maxFileSize = 32 * 1024 * 1024
+export const maxBackupBytes = 32 * 1024 * 1024
 
 function check(condition, field) {
   if (!condition) throw new Error('Проверьте поле «' + field + '».')
@@ -130,7 +130,7 @@ export function parseBackup(text) {
 }
 
 export async function readBackupFile(file) {
-  if (file.size > maxFileSize) throw new Error('Размер файла превышает 32 МиБ.')
+  if (file.size > maxBackupBytes) throw new Error('Размер файла превышает 32 МиБ.')
   let text
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())

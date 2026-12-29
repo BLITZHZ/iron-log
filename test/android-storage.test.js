@@ -56,6 +56,45 @@ test('failed or partial migration never opens an empty replacement', () => {
   assert.deepEqual(rawDump(open(() => source)), legacy)
 })
 
+test('D18 migration distinguishes absent keys from literal null and checks every returned row', () => {
+  const rows = { ...legacy, 'iron-current': 'null', 'iron-damaged': null }
+  const getLegacy = () => ({ getItem: key => rows[key] })
+  const { open } = fixture()
+  assert.deepEqual(rawDump(open(getLegacy)), rows)
+  assert.deepEqual(rawDump(open()), rows)
+
+  for (const key of Object.keys(rows)) {
+    const { native, open: migrate } = fixture()
+    const load = native.load
+    native.load = () => {
+      const raw = load()
+      if (raw === 'new') return raw
+      const snapshot = JSON.parse(raw)
+      snapshot.values[key] = rows[key] === null ? 'null' : null
+      return JSON.stringify(snapshot)
+    }
+    assert.throws(() => migrate(getLegacy), /подтвердить запись/, key)
+  }
+})
+
+test('D18 invalid native revisions block opening even with six valid rows', () => {
+  for (const revision of [0, -1, 1.5, '1', Number.MAX_SAFE_INTEGER + 1]) {
+    const native = { load: () => JSON.stringify({ revision, values: legacy }) }
+    assert.throws(() => androidStorage(native, unavailable), /подтвердить запись/, String(revision))
+  }
+})
+
+test('D18 lost migration acknowledgement resumes from committed rows without rereading WebView', () => {
+  const { native, open } = fixture()
+  const migrate = native.migrate
+  native.migrate = raw => {
+    assert.equal(migrate(raw), true)
+    throw Error('lost reply')
+  }
+  assert.throws(() => open(() => source), /lost reply/)
+  assert.deepEqual(rawDump(open()), legacy)
+})
+
 test('malformed legacy data and pending finish remain recoverable after migration', () => {
   const corrupt = fixture().open(() => ({ getItem: k => k === 'iron-history' ? '[{' : source.getItem(k) }))
   assert.ok(openStore(corrupt).problem)
@@ -67,7 +106,29 @@ test('malformed legacy data and pending finish remain recoverable after migratio
   assert.deepEqual(openStore(open()).data.currentWorkout, draft)
 })
 
-test('rejected or ambiguous commit blocks stale writes and never silently falls back', () => {
+test('D18 interrupted finish migrates and survives a lost reply during draft cleanup', () => {
+  const rows = { ...legacy, 'iron-history': JSON.stringify([draft]),
+    'iron-transaction': JSON.stringify({ type: 'finish', draft }) }
+  const { native, open } = fixture()
+  const storage = open(() => ({ getItem: key => rows[key] }))
+  const put = native.put
+  native.put = (...args) => {
+    const committed = put(...args)
+    native.put = put
+    if (committed) throw Error('lost reply')
+    return false
+  }
+  assert.match(openStore(storage).problem.message, /lost reply/)
+  assert.throws(() => storage.setItem('iron-current', rows['iron-current']))
+  assert.deepEqual(rawDump(open()), { ...rows, 'iron-current': null })
+  assert.equal(openStore(open()).recovered, 'finished')
+  const reopened = openStore(open())
+  assert.equal(reopened.recovered, false)
+  assert.equal(reopened.data.currentWorkout, null)
+  assert.deepEqual(reopened.data.history, [draft])
+})
+
+test('rejected commit blocks stale writes and never silently falls back', () => {
   const { open, native } = fixture()
   const storage = open(() => source)
   const session = openStore(storage)

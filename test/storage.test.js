@@ -1,5 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { resolveObjectURL } from 'node:buffer'
+import { exportFile } from '../src/backupFiles.js'
+import { makeBackup, readBackupFile } from '../src/dataFormat.js'
 import { attempt, openStore, saveField, finish, restore, previousBackup, rawDump } from '../src/storage.js'
 
 const P = 'iron-program'
@@ -53,6 +56,17 @@ test('first run and old A/B data are read without writes', () => {
   assert.deepEqual(old.snapshots, [])
   const both = disk({ [P]: '{"A":["Жим"],"B":[]}', [C]: 'null' })
   assert.deepEqual(openStore(both).data.programs, [...programs, { id: 'B', name: 'Программа B', exercises: [] }])
+})
+
+test('D18 legacy A/B converts on the first program edit and preserves old workouts', () => {
+  const db = disk({ ...initial, [P]: '{"A":["Жим"],"B":["Тяга"]}' })
+  const session = openStore(db)
+  const edited = session.data.programs.map(p => p.id === 'B' ? { ...p, name: 'Спина' } : p)
+  assert.deepEqual(edited, [...programs, { id: 'B', name: 'Спина', exercises: ['Тяга'] }])
+  saveField(db, session, 'programs', edited)
+  assert.deepEqual(db.snapshots, [{ ...initial, [P]: JSON.stringify(edited) }])
+  assert.deepEqual(openStore(db).data, { ...original, programs: edited })
+  assert.equal(db.snapshots.length, 1)
 })
 
 for (const [key, raw] of [[P, '{'], [P, '{}'], [P, '[null]'], [H, '[{'], [H, '[null]'], [H, 'null'],
@@ -161,6 +175,65 @@ test('D04 invalid file never replaces data, even at confirmation time', () => {
     assert.throws(() => restore(db, openStore(db), { ...backup, ...bad }))
   }
   assert.deepEqual(db.snapshots, [])
+})
+
+function captureDownload(t) {
+  // Capture the actual download Blob, substituting only the browser DOM and timer.
+  const link = { click() { this.file = resolveObjectURL(this.href) }, remove() {} }
+  globalThis.document = { createElement: () => link, body: { appendChild() {} } }
+  globalThis.window = { setTimeout: fn => fn() }
+  t.after(() => {
+    delete globalThis.document
+    delete globalThis.window
+  })
+  return link
+}
+
+const limit = 32 * 1024 * 1024
+
+function boundaryBackup(extraBytes) {
+  const exercises = Array(31000).fill('Ж'.repeat(536))
+  const copy = makeBackup({ programs: [{ id: 'A', name: 'A', exercises }], history: [], currentWorkout: null })
+  const padding = limit + extraBytes - Buffer.byteLength(JSON.stringify(copy))
+  copy.programs[0].name += 'x'.repeat(padding)
+  return copy
+}
+
+test('D18 a UTF-8 backup at exactly 32 MiB exports and reimports despite formatting overhead', async t => {
+  const link = captureDownload(t)
+  const copy = boundaryBackup(0)
+  await exportFile(copy)
+  assert.equal(link.file.size, limit)
+  assert.deepEqual(await readBackupFile(link.file), copy)
+})
+
+test('D18 both backup exports reject one extra UTF-8 byte before download', async t => {
+  const link = captureDownload(t)
+  const copy = boundaryBackup(1)
+  for (const prefix of ['backup', 'before-import']) {
+    await assert.rejects(exportFile(copy, prefix), /32 МиБ/)
+    assert.equal(link.href, undefined)
+  }
+})
+
+test('D18 web download restores mixed v1 records after restart without leaking local keys', async t => {
+  const link = captureDownload(t)
+  const name = 'Жим "А" 🏋️\n5 × 5'
+  const expected = {
+    programs: [...programs, { id: 0, name, exercises: [name] }],
+    history: [{ ...draft, id: '003', type: name, programId: 0, date: '2026-03-01T10:00:00Z' }, ...history],
+    currentWorkout: { ...draft, exercises: [{ ...exercises[0], name, weight: 0, reps: ['', 0, '08'] }] },
+  }
+  const copy = makeBackup({ ...expected, 'iron-damaged': 'private recovery data' })
+  await exportFile(copy)
+  const { file } = link
+  assert.match(link.download, /^iron-log-backup-.*\.json$/)
+  assert.equal(file.type, 'application/json')
+  const parsed = await readBackupFile(file)
+  assert.deepEqual(parsed, { app: 'IRON LOG', version: 1, exportedAt: copy.exportedAt, ...expected })
+  const db = disk()
+  restore(db, openStore(db), parsed)
+  assert.deepEqual(openStore(disk(db.values)).data, expected)
 })
 
 test('D03 import snapshots the last good state and is reversible via v1', () => {
@@ -296,6 +369,22 @@ test('an interrupted import never rolls back from an unrelated snapshot', () => 
   const restart = disk({ ...interrupted, 'iron-before-import': JSON.stringify({ ...initial, [H]: '[]' }) })
   assert.ok(openStore(restart).problem)
   assert.deepEqual(restart.snapshots, [])
+})
+
+test('D18 matching snapshot ID cannot authorize rollback of corrupt data', () => {
+  const db = disk()
+  restore(db, openStore(db), backup)
+  const interrupted = db.snapshots.find(s => s[pending] && s[P] !== initial[P])
+  const key = 'iron-before-import'
+  const before = JSON.parse(interrupted[key])
+  for (const bad of [{ [H]: '[{' }, { [P]: undefined }, { [H]: JSON.stringify([draft]) }]) {
+    const restart = disk({ ...interrupted, [key]: JSON.stringify({ ...before, ...bad }) })
+    const blocked = openStore(restart)
+    assert.ok(blocked.problem)
+    assert.throws(() => previousBackup(restart))
+    assert.throws(() => restore(restart, blocked, backup))
+    assert.deepEqual(restart.snapshots, [])
+  }
 })
 
 test('recovery cannot delete a different draft after an interrupted finish', () => {

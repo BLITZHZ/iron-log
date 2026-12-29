@@ -1,9 +1,15 @@
 import { Capacitor } from '@capacitor/core'
 import { Directory, Filesystem } from '@capacitor/filesystem'
+import { maxBackupBytes } from './dataFormat.js'
 
 export async function exportFile(value, prefix = 'backup') {
   const name = 'iron-log-' + prefix + '-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json'
-  const contents = JSON.stringify(value, null, 2)
+  const diagnostic = prefix === 'raw'
+  const contents = diagnostic ? JSON.stringify(value, null, 2) : JSON.stringify(value)
+  const file = new Blob([contents], { type: 'application/json' })
+  if (!diagnostic && file.size > maxBackupBytes) {
+    throw new Error('Копия не создана. Её размер превышает 32 МиБ, поэтому приложение не сможет её восстановить.')
+  }
 
   if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android') {
     const result = await Filesystem.writeFile({
@@ -16,7 +22,7 @@ export async function exportFile(value, prefix = 'backup') {
     return 'Файл сохранён в «Документы/IRON LOG».\n' + result.uri
   }
 
-  const url = URL.createObjectURL(new Blob([contents], { type: 'application/json' }))
+  const url = URL.createObjectURL(file)
   const link = document.createElement('a')
   try {
     link.href = url

@@ -15,7 +15,7 @@ test('v1 round trip retains legacy history without programId, draft, blanks and 
   const copy = makeBackup(data)
   assert.deepEqual({ ...copy, exportedAt: date }, v1)
   assert.equal(new Date(copy.exportedAt).toISOString(), copy.exportedAt)
-  const file = new Blob([JSON.stringify(copy)])
+  const file = new Blob([JSON.stringify(copy, null, 2)])
   assert.deepEqual(await readBackupFile(file), copy)
   assert.deepEqual(parse(v1), v1)
 })
@@ -27,15 +27,48 @@ test('v1 supports empty lists, numeric results, a deleted program and no draft',
   assert.deepEqual(parse({ ...copy, history: [] }).history, [])
 })
 
-test('broken JSON, invalid UTF-8, unavailable and oversized files fail before confirmation', async () => {
+test('broken JSON, invalid UTF-8 and unavailable files fail before confirmation', async () => {
   assert.throws(() => parseBackup('{"app":'))
   const [start, ...rest] = JSON.stringify(v1).split('Жим')
   await assert.rejects(readBackupFile(new Blob([start, new Uint8Array([255]), rest.join('Жим')])))
   await assert.rejects(readBackupFile({ size: 2, arrayBuffer: async () => { throw Error('read') } }))
-  await assert.rejects(readBackupFile({ size: 1e9, arrayBuffer: () => new Blob([JSON.stringify(v1)]).arrayBuffer() }))
+})
+
+test('D18 checks the 32 MiB limit before reading file contents', async () => {
+  const limit = 32 * 1024 * 1024
+  let reads = 0
+  const file = {
+    size: limit,
+    arrayBuffer() {
+      reads++
+      return new Blob([JSON.stringify(v1)]).arrayBuffer()
+    },
+  }
+  assert.deepEqual(await readBackupFile(file), v1)
+  file.size++
+  await assert.rejects(readBackupFile(file), /32/)
+  assert.equal(reads, 1)
+})
+
+test('D18 numeric and equivalent string IDs collide on both export and import', () => {
+  const program = programs[0]
+  for (const change of [
+    { programs: [{ ...program, id: 0 }, { ...program, id: '0' }] },
+    { history: [legacy, { ...legacy, id: '1' }] },
+    { currentWorkout: { ...currentWorkout, id: '1' } },
+    { currentWorkout: { ...currentWorkout, exercises: [{ ...exercise, id: 3 }, { ...exercise, id: '3' }] } },
+  ]) {
+    assert.throws(() => makeBackup({ ...data, ...change }), /\.id/)
+    assert.throws(() => parse({ ...v1, ...change }), /\.id/)
+  }
 })
 
 for (const [label, change] of Object.entries({
+  'local A/B map instead of v1 programs': { programs: { A: ['Жим'], B: [] } },
+  'string version': { version: '1' },
+  'unexpected top-level metadata': { 'iron-transaction': { type: 'finish' } },
+  'named workout without programId': { currentWorkout: { ...currentWorkout, programId: undefined } },
+  'unsafe numeric workout id': { history: [{ ...legacy, id: Number.MAX_SAFE_INTEGER + 1 }] },
   'wrong app': { app: 'other' },
   'future version': { version: 777 },
   'missing version': { version: undefined },
@@ -65,6 +98,7 @@ for (const [label, change] of Object.entries({
 }
 
 for (const change of [
+  { reps: ['9007199254740992'] },
   { id: '' }, { name: null }, { reps: null }, { reps: [] }, { reps: ['2.5'] },
   { reps: [-1] }, { reps: ['NaN'] }, { reps: [null] }, { weight: '1e9999' },
   { weight: -10 }, { weight: '0x10' }, { weight: {} }, { weight: undefined }, { sets: [{}] },
