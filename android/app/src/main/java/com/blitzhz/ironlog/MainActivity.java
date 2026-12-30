@@ -3,6 +3,7 @@ package com.blitzhz.ironlog;
 import android.os.Bundle;
 import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
 import androidx.core.splashscreen.SplashScreen;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.WebViewListener;
@@ -36,6 +37,21 @@ public class MainActivity extends BridgeActivity {
             }
         });
         super.load();
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() {
+                if (!"https://localhost/".equals(view.getUrl())) return;
+                // Only a mounted journal at its idle root can authorize system Back.
+                view.evaluateJavascript("window.ironLogBack?.() === true", allowExit -> {
+                    if (!"true".equals(allowExit) || isFinishing() || isDestroyed()) return;
+                    setEnabled(false);
+                    try {
+                        getOnBackPressedDispatcher().onBackPressed();
+                    } finally {
+                        setEnabled(true);
+                    }
+                });
+            }
+        });
     }
 
     @Override

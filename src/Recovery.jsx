@@ -2,11 +2,17 @@ import { Component, useRef, useState } from 'react'
 import { readBackupFile } from './dataFormat.js'
 import { errorMessage, exportFile, restoreMessage } from './backupFiles.js'
 import { attempt, previousBackup, rawDump, restore } from './storage.js'
+import { useAndroidBack } from './useAndroidBack.js'
 
 export function Recovery({ storage, session, onSession }) {
   const input = useRef(null)
   const [backup, setBackup] = useState(null)
   const [message, setMessage] = useState('')
+
+  useAndroidBack(() => {
+    if (backup) setBackup(null)
+    return false
+  })
 
   async function download() {
     try {

@@ -3,6 +3,7 @@ import { makeBackup, readBackupFile } from './dataFormat.js'
 import { errorMessage, exportFile, restoreMessage } from './backupFiles.js'
 import { attempt, finish, previousBackup, restore, saveField } from './storage.js'
 import { Recovery } from './Recovery.jsx'
+import { useAndroidBack } from './useAndroidBack.js'
 import './App.css'
 
 function createId() {
@@ -278,6 +279,14 @@ function Journal({ storage, session, onSession }) {
   }
 
   const selectedProgram = programs.find((item) => item.id === selectedProgramId) || null
+
+  useAndroidBack(() => {
+    if (dialog) closeDialog()
+    else if (tab === 'program' && selectedProgram) setSelectedProgramId(null)
+    else if (tab !== 'workout') setTab('workout')
+    else return !workout
+    return false
+  })
 
   function startWorkout(program) {
     if (!program) return
