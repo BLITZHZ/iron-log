@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Keep the outer neon frame inside the 66 dp safe circle on the 108 dp layer. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/iron_log_launcher_icon"
+    android:inset="21.5%" />
