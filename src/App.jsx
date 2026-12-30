@@ -555,7 +555,6 @@ function Journal({ storage, session, onSession }) {
           <span className="brand-icon">I</span>
           <div><h1>IRON LOG</h1><p>ТВОЙ ТРЕНИРОВОЧНЫЙ ЖУРНАЛ</p></div>
         </div>
-        <span className="offline">● Локально</span>
       </header>
 
       <main>
