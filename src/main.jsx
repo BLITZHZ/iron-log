@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+import { LaunchReady } from './LaunchReady.jsx'
 import App from './App.jsx'
 import { RecoveryBoundary } from './Recovery.jsx'
 import { openStore } from './storage.js'
@@ -25,6 +26,7 @@ async function start() {
       <RecoveryBoundary storage={storage}>
         <App storage={storage} initialSession={initialSession} />
       </RecoveryBoundary>
+      <LaunchReady />
     </StrictMode>,
   )
 }

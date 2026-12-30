@@ -125,22 +125,6 @@ function ProgressChart({ title, unit, points }) {
 function App({ initialSession, storage }) {
   const [session, setSession] = useState(initialSession)
 
-  useEffect(() => {
-    const startedAt = Number(window.IRON_SPLASH_STARTED_AT) || window.performance.now()
-    const remainingTime = Math.max(0, 1000 - (window.performance.now() - startedAt))
-    let frame = 0
-    const timer = window.setTimeout(() => {
-      frame = window.requestAnimationFrame(() => {
-        document.documentElement.classList.add('app-ready')
-      })
-    }, remainingTime)
-
-    return () => {
-      window.clearTimeout(timer)
-      if (frame) window.cancelAnimationFrame(frame)
-    }
-  }, [])
-
   if (!session.data) return <Recovery storage={storage} session={session} onSession={setSession} />
   return <Journal storage={storage} session={session} onSession={setSession} />
 }

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 112 dp centered in AndroidX's 288 dp canvas, within its 192 dp circular mask. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/iron_log_launcher_icon"
+    android:inset="30.5556%" />

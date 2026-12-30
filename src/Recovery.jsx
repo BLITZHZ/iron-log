@@ -77,10 +77,6 @@ export class RecoveryBoundary extends Component {
     return { failed: true }
   }
 
-  componentDidCatch() {
-    document.documentElement.classList.add('app-ready')
-  }
-
   render() {
     if (this.state.failed) {
       return <Recovery storage={this.props.storage} session={{ problem: new Error('Не удалось открыть журнал.') }} />
