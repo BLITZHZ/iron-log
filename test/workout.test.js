@@ -199,3 +199,37 @@ test('D18 comparison shows the decimal weight difference without floating-point 
   enter(weight(), '20.09')
   assert.match(comparison(), /вес снизился менее чем на 0,1 кг/)
 })
+
+test('Finish and cancel focus the safe action and backdrop dismissal preserves the draft', t => {
+  journal(t)
+  const saved = data()
+  for (const selector of ['.finish-button', '.cancel-button']) {
+    const opener = document.querySelector(selector)
+    opener.focus()
+    click(opener)
+    assert.equal(document.activeElement, document.querySelector('.dialog-cancel'))
+    click(document.querySelector('.dialog-backdrop'))
+    assert.equal(document.activeElement, opener)
+    assert.deepEqual(data(), saved)
+  }
+})
+
+test('Repeated confirmation within one render saves exactly once', t => {
+  journal(t)
+  press('Завершить тренировку')
+  // Simulate a WebView with animations available but no completed exit frame.
+  const layer = document.querySelector('.dialog-backdrop')
+  layer.animate = () => ({ finished: new Promise(() => {}) })
+  t.mock.property(window, 'matchMedia', () => ({ matches: false }))
+  const confirm = document.querySelector('.dialog-primary')
+  const writes = t.mock.method(window.Storage.prototype, 'setItem')
+  act(() => {
+    confirm.click()
+    confirm.click()
+  })
+  assert.equal(writes.mock.calls.filter(call => call.arguments[0] === 'iron-history').length, 1)
+  assert.equal(layer.isConnected, false)
+  assert.equal(data().history.length, 1)
+  assert.equal(draft(), null)
+  assert.equal(document.querySelector('[role=dialog]'), null)
+})

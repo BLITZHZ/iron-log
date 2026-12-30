@@ -1,3 +1,5 @@
+import { Dialog } from './Dialog.jsx'
+import { useDialog } from './useDialog.js'
 import { useEffect, useRef, useState } from 'react'
 import { makeBackup, readBackupFile } from './dataFormat.js'
 import { errorMessage, exportFile, restoreMessage } from './backupFiles.js'
@@ -137,8 +139,7 @@ function Journal({ storage, session, onSession }) {
   const [analyticsPeriod, setAnalyticsPeriod] = useState('3m')
   const [now, setNow] = useState(() => new Date())
   const importFileRef = useRef(null)
-  const dialogReturnFocusRef = useRef(null)
-  const [dialog, setDialog] = useState(() => {
+  const { dialog, open, close, runOnce } = useDialog(() => {
     if (!session.recovered) return null
     const messages = {
       finished: 'Тренировка уже записана в историю. Повторно завершать её не нужно.',
@@ -152,7 +153,7 @@ function Journal({ storage, session, onSession }) {
     const result = attempt(storage, session, action)
     onSession(result.session)
     if (result.error) {
-      showNotice('Изменения не сохранены', errorMessage(result.error))
+      showNotice('Изменения не сохранены', errorMessage(result.error), 'error')
       return false
     }
     return true
@@ -174,26 +175,24 @@ function Journal({ storage, session, onSession }) {
     return () => window.clearInterval(timer)
   }, [])
 
-  function showNotice(title, message) {
-    rememberDialogFocus()
-    setDialog({ type: 'notice', title, message, confirmText: 'Понятно' })
+  function showNotice(title, message, type = 'notice') {
+    open({ type, title, message })
   }
 
   function showConfirm(title, message, onConfirm, options = {}) {
-    rememberDialogFocus()
-    setDialog({
+    open({
       type: 'confirm',
       title,
       message,
       onConfirm,
       confirmText: options.confirmText || 'Подтвердить',
       danger: Boolean(options.danger),
+      cancelText: options.cancelText,
     })
   }
 
   function showInput(title, message, initialValue, onConfirm, options = {}) {
-    rememberDialogFocus()
-    setDialog({
+    open({
       type: 'input',
       title,
       message,
@@ -204,38 +203,13 @@ function Journal({ storage, session, onSession }) {
     })
   }
 
-  function rememberDialogFocus() {
-    if (!document.activeElement?.closest?.('[role="dialog"]')) {
-      dialogReturnFocusRef.current = document.activeElement
-    }
-  }
-
-  function closeDialog() {
-    setDialog(null)
-    window.requestAnimationFrame(() => {
-      if (dialogReturnFocusRef.current?.isConnected) dialogReturnFocusRef.current.focus()
-    })
-  }
-
-  useEffect(() => {
-    if (!dialog) return undefined
-    function handleDialogKeyDown(event) {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        closeDialog()
-      }
-    }
-    document.addEventListener('keydown', handleDialogKeyDown)
-    return () => document.removeEventListener('keydown', handleDialogKeyDown)
-  }, [dialog])
-
   async function exportBackup(beforeImport = false) {
     try {
       const backup = beforeImport ? previousBackup(storage) : makeBackup(session.data)
       const message = await exportFile(backup, beforeImport ? 'before-import' : 'backup')
       showNotice('Экспорт данных', message)
     } catch (error) {
-      showNotice('Не удалось сохранить копию', errorMessage(error))
+      showNotice('Не удалось сохранить копию', errorMessage(error), 'error')
     }
   }
 
@@ -258,14 +232,14 @@ function Journal({ storage, session, onSession }) {
         { confirmText: 'Импортировать', danger: true }
       )
     } catch (error) {
-      showNotice('Не удалось импортировать', errorMessage(error) + ' Данные не изменены.')
+      showNotice('Не удалось импортировать', errorMessage(error) + ' Данные не изменены.', 'error')
     }
   }
 
   const selectedProgram = programs.find((item) => item.id === selectedProgramId) || null
 
   useAndroidBack(() => {
-    if (dialog) closeDialog()
+    if (dialog) close()
     else if (tab === 'program' && selectedProgram) setSelectedProgramId(null)
     else if (tab !== 'workout') setTab('workout')
     else return !workout
@@ -353,7 +327,7 @@ function Journal({ storage, session, onSession }) {
   function cancelWorkout() {
     showConfirm('Отменить тренировку?', 'Текущая тренировка и незаписанные результаты будут удалены.', () => {
       setWorkout(null)
-    }, { confirmText: 'Отменить тренировку', danger: true })
+    }, { confirmText: 'Отменить тренировку', cancelText: 'Продолжить', danger: true })
   }
 
   function deleteWorkout(item) {
@@ -533,7 +507,8 @@ function Journal({ storage, session, onSession }) {
   const latestExerciseSession = exerciseSessions[exerciseSessions.length - 1] || null
 
   return (
-    <div className="app">
+    <>
+    <div className="app" inert={Boolean(dialog)}>
       <header className="header">
         <div className="brand">
           <span className="brand-icon">I</span>
@@ -653,15 +628,15 @@ function Journal({ storage, session, onSession }) {
           <section className="backup-card">
             <h3>Резервная копия</h3>
             <p className="muted">Сохрани программы, историю и текущую тренировку в файл или восстанови их из ранее созданной копии.</p>
-            <button className="secondary-button" type="button" onClick={() => exportBackup()}>Экспортировать данные</button>
-            {session.hasPrevious && <button className="secondary-button" type="button" onClick={() => exportBackup(true)}>Скачать копию до импорта</button>}
+            <button className="secondary-button" type="button" onClick={() => runOnce(() => exportBackup())}>Экспортировать данные</button>
+            {session.hasPrevious && <button className="secondary-button" type="button" onClick={() => runOnce(() => exportBackup(true))}>Скачать копию до импорта</button>}
             <button className="secondary-button" type="button" onClick={() => importFileRef.current?.click()}>Импортировать данные</button>
             <input
               ref={importFileRef}
               className="backup-file-input"
               type="file"
               accept=".json,application/json"
-              onChange={importBackup}
+              onChange={event => runOnce(() => importBackup(event))}
             />
           </section>
         </>}
@@ -715,14 +690,14 @@ function Journal({ storage, session, onSession }) {
               </div>
             ) : <>
               <label className="analytics-select-label" htmlFor="analytics-exercise">Упражнение</label>
-              <select
-                id="analytics-exercise"
-                className="analytics-select"
-                value={activeExerciseName}
-                onChange={(event) => setSelectedExerciseName(event.target.value)}
-              >
-                {exerciseNames.map((name) => <option key={name} value={name}>{name}</option>)}
-              </select>
+              <button type="button" id="analytics-exercise" className="analytics-select"
+                aria-haspopup="dialog" aria-expanded={dialog?.type === 'choice'}
+                aria-label={`Упражнение, ${activeExerciseName}`}
+                onClick={() => open({
+                  type: 'choice', title: 'Выбери упражнение', items: exerciseNames,
+                  search: { placeholder: 'Поиск упражнения', empty: 'Упражнения не найдены' },
+                  selected: activeExerciseName, onConfirm: setSelectedExerciseName,
+                })}>{activeExerciseName}</button>
 
               <div className="analytics-period" role="group" aria-label="Период графиков">
                 {[
@@ -777,94 +752,9 @@ function Journal({ storage, session, onSession }) {
         <button className={tab === 'history' ? 'nav-active' : ''} onClick={() => setTab('history')}><span>◷</span>История</button>
         <button className={tab === 'analytics' ? 'nav-active' : ''} onClick={() => setTab('analytics')}><span>⌁</span>Аналитика</button>
       </nav>
-
-      {dialog && (
-        <div className="dialog-backdrop" onClick={(event) => {
-          if (event.target === event.currentTarget) closeDialog()
-        }}>
-          <section
-            className="iron-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="dialog-title"
-            aria-describedby="dialog-message"
-            onKeyDown={(event) => {
-              if (event.key !== 'Tab') return
-              const focusable = [...event.currentTarget.querySelectorAll('button:not(:disabled), input:not(:disabled)')]
-              const first = focusable[0]
-              const last = focusable[focusable.length - 1]
-              if (event.shiftKey && document.activeElement === first) {
-                event.preventDefault()
-                last?.focus()
-              } else if (!event.shiftKey && document.activeElement === last) {
-                event.preventDefault()
-                first?.focus()
-              }
-            }}
-          >
-            <div className={`dialog-mark ${dialog.danger ? 'dialog-mark-danger' : ''}`}>
-              {dialog.danger ? '!' : 'IL'}
-            </div>
-            <h2 id="dialog-title">{dialog.title}</h2>
-            <p id="dialog-message">{dialog.message}</p>
-            {dialog.type === 'input' ? (
-              <form className="dialog-form" onSubmit={(event) => {
-                event.preventDefault()
-                const value = dialog.value.trim()
-                if (!value) return
-                const action = dialog.onConfirm
-                setDialog(null)
-                if (action) action(value)
-              }}>
-                <label htmlFor="dialog-input">{dialog.fieldLabel}</label>
-                <input
-                  id="dialog-input"
-                  type="text"
-                  inputMode="text"
-                  enterKeyHint="done"
-                  autoComplete="off"
-                  autoCapitalize="sentences"
-                  autoFocus
-                  value={dialog.value}
-                  onChange={(event) => {
-                    const value = event.target.value
-                    setDialog((current) => current ? { ...current, value } : current)
-                  }}
-                />
-                <div className="dialog-actions">
-                  <button type="button" className="dialog-button dialog-cancel" onClick={closeDialog}>Отмена</button>
-                  <button type="submit" disabled={!dialog.value.trim()} className="dialog-button dialog-primary">
-                    {dialog.confirmText}
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <div className="dialog-actions">
-                {dialog.type === 'confirm' && (
-                  <button type="button" className="dialog-button dialog-cancel" onClick={closeDialog}>Отмена</button>
-                )}
-                <button
-                  type="button"
-                  autoFocus
-                  className={`dialog-button ${dialog.danger ? 'dialog-danger' : 'dialog-primary'}`}
-                  onClick={() => {
-                    const action = dialog.onConfirm
-                    if (action) {
-                      setDialog(null)
-                      action()
-                    } else {
-                      closeDialog()
-                    }
-                  }}
-                >
-                  {dialog.confirmText || 'Понятно'}
-                </button>
-              </div>
-            )}
-          </section>
-        </div>
-      )}
     </div>
+    {dialog && <Dialog key={dialog.type} dialog={dialog} close={close} />}
+    </>
   )
 }
 

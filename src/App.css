@@ -105,14 +105,15 @@ main { padding: 22px 18px; }
   overflow-y: auto;
   background: rgba(0, 0, 0, .76);
   backdrop-filter: blur(5px);
-  animation: dialog-fade-in .18s ease-out;
+  overscroll-behavior: contain;
+  animation: dialog-fade-in .14s ease-out;
 }
 
 .iron-dialog {
   width: 100%;
   max-width: 430px;
-  max-height: calc(100vh - 28px);
-  max-height: calc(100dvh - 28px);
+  max-height: 100%;
+  overflow-wrap: anywhere;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 25px 22px 20px;
@@ -120,7 +121,6 @@ main { padding: 22px 18px; }
   border-radius: 20px;
   background: linear-gradient(160deg, #24262b 0%, #191a1f 100%);
   box-shadow: 0 22px 70px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255,255,255,.035);
-  animation: dialog-rise-in .2s ease-out;
 }
 
 .dialog-mark {
@@ -172,7 +172,7 @@ main { padding: 22px 18px; }
   font-weight: 700;
 }
 
-.dialog-form input {
+.dialog-form input, .dialog-search input {
   width: 100%;
   min-height: 48px;
   padding: 11px 13px;
@@ -184,7 +184,7 @@ main { padding: 22px 18px; }
   font-size: 16px;
 }
 
-.dialog-form input:focus {
+.dialog-form input:focus, .dialog-search input:focus {
   border-color: #b6f36a;
   box-shadow: 0 0 0 3px rgba(182, 243, 106, .1);
 }
@@ -198,8 +198,8 @@ main { padding: 22px 18px; }
 }
 
 .dialog-button {
-  min-height: 44px;
-  padding: 0 17px;
+  min-height: 48px;
+  padding: 10px 14px;
   border: 1px solid transparent;
   border-radius: 11px;
   font-size: 13px;
@@ -226,7 +226,11 @@ main { padding: 22px 18px; }
   color: #190f10;
 }
 
-.dialog-form .dialog-actions .dialog-button {
+.dialog-actions .dialog-button:not(:only-child) {
+  flex-grow: 1;
+}
+
+.dialog-form + .dialog-actions .dialog-button {
   flex: 1;
   min-width: 0;
 }
@@ -236,13 +240,8 @@ main { padding: 22px 18px; }
   to { opacity: 1; }
 }
 
-@keyframes dialog-rise-in {
-  from { opacity: 0; transform: translateY(10px) scale(.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .dialog-backdrop, .iron-dialog { animation: none; }
+  .dialog-backdrop { animation: none; }
 }
 
 
@@ -341,7 +340,6 @@ main { padding: 22px 18px; }
 .analytics-select {
   width: 100%;
   min-height: 46px;
-  padding: 0 13px;
   border: 1px solid #3b3d45;
   border-radius: 11px;
   outline: none;
@@ -547,4 +545,101 @@ main { padding: 22px 18px; }
   .analytics-period button { font-size: 9px; }
   .analytics-stat-card { padding: 12px; }
   .analytics-stat-card strong { font-size: 20px; }
+}
+body:has(.dialog-backdrop) { overflow: hidden; }
+
+.iron-dialog p + p { margin-top: 12px; }
+
+.analytics-select, .dialog-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.analytics-select::after {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 3px 4px;
+  border: solid #b6f36a;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.iron-dialog:has(.dialog-search) {
+  display: flex;
+  flex-direction: column;
+}
+
+.dialog-search { position: relative; margin-top: 4px; }
+.dialog-search input { padding-right: 48px; }
+.dialog-search button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 48px;
+  border: none;
+  border-radius: 11px;
+  background: transparent;
+  color: #c2c3ca;
+  font-size: 24px;
+}
+
+.dialog-options {
+  display: grid;
+  gap: 6px;
+  max-height: min(45dvh, 400px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+  margin: 14px -3px 0;
+  align-content: start;
+  grid-auto-rows: max-content;
+}
+
+.dialog-search + .dialog-options {
+  /* Keep the search field stationary while the results change. */
+  height: min(calc(var(--option-count) * 54px), 45dvh, 400px);
+  min-height: 54px;
+}
+
+.dialog-options p { padding: 12px 0; text-align: center; }
+
+.dialog-option {
+  min-height: 48px;
+  border: 1px solid #41434b;
+  border-radius: 11px;
+  background: #191a1f;
+  color: #f3f3f5;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.dialog-option[aria-pressed="true"] {
+  border-color: #b6f36a;
+  background: rgba(182, 243, 106, .1);
+  color: #b6f36a;
+}
+
+.dialog-option[aria-pressed="true"]::after {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 12px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.iron-dialog button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+
+@media (max-height: 520px) {
+  .iron-dialog { padding: 14px 18px; }
+  .dialog-mark { display: none; }
+  .dialog-actions { margin-top: 12px; }
+  .dialog-options { max-height: max(100px, calc(100dvh - 240px)); }
 }

@@ -108,3 +108,22 @@ test('Browser leaves Back and history alone', t => {
   assert.equal(window.ironLogBack, undefined)
   assert.equal(window.history.length, length)
 })
+
+test('Android Back closes the exercise picker before leaving analytics with an active draft', t => {
+  window.IronLogDisk = {}
+  t.after(() => { delete window.IronLogDisk })
+  mountJournal(t, [{
+    id: 'a', type: 'A', date: new Date().toISOString(),
+    exercises: [{ id: 1, name: 'Жим', weight: 10, reps: [1] }],
+  }])
+  click(document.querySelector('.workout-choice'))
+  const saved = openStore(window.localStorage).data
+  press('⌁Аналитика')
+  click(document.querySelector('#analytics-exercise'))
+  back()
+  assert.equal(document.querySelector('[role=dialog]'), null)
+  assert.equal(document.querySelector('#analytics-exercise').textContent, 'Жим')
+  back()
+  back()
+  assert.deepEqual(openStore(window.localStorage).data, saved)
+})

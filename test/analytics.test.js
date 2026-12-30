@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { act } from 'react'
-import { mountJournal, press } from '../test-support/journal.js'
+import { click, mountJournal, press } from '../test-support/journal.js'
 
 // Construct local calendar boundaries, then store the same instants in UTC as in v1.
 function workout(local, ...exercises) {
@@ -94,10 +94,10 @@ test('D18 renamed exercises retain separate historical results and an empty peri
     workout('2023-11-15T12:00', lift(70, [10])), workout('2024-03-01T12:00', lift(40, [5], 'Жим лёжа')),
   ])
   const select = document.querySelector('#analytics-exercise')
-  assert.equal(select.value, 'Жим лёжа')
+  assert.equal(select.textContent, 'Жим лёжа')
   assert.deepEqual(best(), ['40 кг', '5 раз'])
-  select.value = 'Жим'
-  act(() => { select.dispatchEvent(new window.Event('change', { bubbles: true })) })
+  click(select)
+  press('Жим', document.querySelector('[role=dialog]'))
   assert.deepEqual(best(), ['—', '—'])
   assert.equal(document.querySelectorAll('.chart-point').length, 0)
   press('Всё время')
@@ -124,4 +124,89 @@ test('D18 changing the time of day within a seven-day interval does not add an e
 test('D18 eight local dates include both endpoints across the November DST change in New York', t => {
   analytics(t, '2024-11-08T23:59', [workout('2024-11-01T00:00'), workout('2024-11-08T00:00')])
   assert.equal(summary()[3], '1,8')
+})
+
+test('Exercise picker keeps one keyboard stop and restores focus without changing selection', t => {
+  const exercises = Array.from({ length: 150 }, (_, i) => lift(i, [5], 'Тяга ' + i))
+  analytics(t, '2024-03-31T12:00', [workout('2024-03-31T12:00', ...exercises)])
+  const trigger = document.querySelector('#analytics-exercise')
+  trigger.focus()
+  click(trigger)
+  const key = (key, shiftKey = false) => act(() => {
+    document.activeElement.dispatchEvent(new window.KeyboardEvent('keydown', { key, shiftKey, bubbles: true }))
+  })
+  assert.equal(document.activeElement.getAttribute('aria-pressed'), 'true')
+  assert.ok(document.querySelector('.app[inert]'))
+  key('End')
+  assert.equal(document.activeElement.textContent, 'Тяга 149')
+  assert.equal(document.querySelectorAll('.dialog-option[tabindex="0"]').length, 1)
+  document.querySelector('.dialog-search input').focus()
+  key('Tab', true)
+  assert.equal(document.activeElement.textContent, 'Отмена')
+  key('Tab')
+  assert.equal(document.activeElement.placeholder, 'Поиск упражнения')
+  key('ArrowDown')
+  assert.equal(document.activeElement.textContent, 'Тяга 149')
+  key('Escape')
+  assert.equal(document.activeElement, trigger)
+  assert.equal(trigger.textContent, 'Тяга 0')
+  assert.equal(document.querySelector('.app[inert]'), null)
+  click(trigger)
+  key('ArrowDown')
+  click(document.activeElement)
+  assert.equal(trigger.textContent, 'Тяга 1')
+  click(trigger)
+  assert.equal(document.activeElement.textContent, 'Тяга 1')
+})
+
+function searchFor(value) {
+  const field = document.querySelector('.dialog-search input')
+  const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
+  act(() => {
+    field.focus()
+    setter.call(field, value)
+    field.dispatchEvent(new window.Event('input', { bubbles: true }))
+  })
+  return texts('.dialog-option')
+}
+
+test('Exercise search matches full names and Cyrillic fragments without changing the selection', t => {
+  analytics(t, '2024-03-31T12:00', [workout('2024-03-31T12:00',
+    lift(50, [2], 'Жим лёжа'), lift(30, [8], 'Жим сидя'), lift(70, [3], 'Тяга'))])
+  const trigger = document.querySelector('#analytics-exercise')
+  click(trigger)
+  assert.equal(document.activeElement.textContent, 'Жим лёжа')
+  assert.deepEqual(searchFor('  жИМ ЛЁЖА '), ['Жим лёжа'])
+  assert.deepEqual(searchFor('ИМ'), ['Жим лёжа', 'Жим сидя'])
+  assert.deepEqual(texts('[aria-pressed=true].dialog-option'), ['Жим лёжа'])
+  assert.deepEqual(searchFor('яГ'), ['Тяга'])
+  assert.equal(document.querySelector('.dialog-option').tabIndex, 0)
+  assert.equal(document.querySelector('.dialog-option').getAttribute('aria-pressed'), 'false')
+  assert.equal(trigger.textContent, 'Жим лёжа')
+  press('Тяга')
+  assert.equal(trigger.textContent, 'Тяга')
+  assert.equal(best()[0], '70 кг')
+  click(trigger)
+  assert.equal(document.querySelector('.dialog-search input').value, '')
+  assert.equal(document.activeElement.textContent, 'Тяга')
+})
+
+test('Empty results, clearing and cancelling search preserve all 101 choices', t => {
+  const names = Array.from({ length: 101 }, (_, i) => 'Тяга ' + i)
+  analytics(t, '2024-03-31T12:00', [workout('2024-03-31T12:00', ...names.map(name => lift(5, [3], name)))])
+  const trigger = document.querySelector('#analytics-exercise')
+  click(trigger)
+  assert.deepEqual(searchFor('   '), names)
+  assert.deepEqual(searchFor('нет'), [])
+  assert.deepEqual(texts('.dialog-options [role=status]'), ['Упражнения не найдены'])
+  click(document.querySelector('[aria-label="Очистить поиск"]'))
+  assert.equal(document.activeElement.placeholder, 'Поиск упражнения')
+  assert.deepEqual(texts('.dialog-option'), names)
+  assert.deepEqual(searchFor('100'), ['Тяга 100'])
+  assert.deepEqual(searchFor(''), names)
+  searchFor('100')
+  press('Отмена')
+  click(trigger)
+  assert.deepEqual(texts('.dialog-option'), names)
+  assert.equal(document.activeElement.textContent, names[0])
 })
