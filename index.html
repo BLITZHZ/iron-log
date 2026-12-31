@@ -8,10 +8,17 @@
     <title>IRON LOG</title>
     <link rel="preload" as="image" href="./iron-log-icon.png" />
     <style>
-      html, body, #root { min-height: 100%; margin: 0; background: #111318; }
+      /* Critical tokens must be available before the application stylesheet loads. */
+      :root {
+        --color-launch: #111318;
+        --layer-launch: 9999;
+        --duration-launch: 160ms;
+        --ease-launch: ease-out;
+      }
+      html, body, #root { min-height: 100%; margin: 0; background: var(--color-launch); }
       #app-splash {
-        position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center;
-        background: #111318; transition: opacity 160ms ease-out, visibility 160ms;
+        position: fixed; inset: 0; z-index: var(--layer-launch); display: grid; place-items: center;
+        background: var(--color-launch); transition: opacity var(--duration-launch) var(--ease-launch), visibility var(--duration-launch);
       }
       #app-splash img {
         width: min(112px, 40vmin); height: auto; border-radius: 22%; object-fit: contain;

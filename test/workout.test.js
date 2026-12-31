@@ -26,6 +26,42 @@ function journal(t, history = []) {
   return restart
 }
 
+test('set labels follow the exercise and its position after adding and moving', t => {
+  journal(t)
+  press('+ Подход', card(0))
+  assert.equal(rep(3).getAttribute('aria-label'), 'Упражнение 1, Жим, подход 4, повторения')
+  press('↓ Ниже', card(0))
+  assert.equal(rep(0).getAttribute('aria-label'), 'Упражнение 1, Тяга, подход 1, повторения')
+  assert.equal(card(1).querySelectorAll('.set-row input')[3].getAttribute('aria-label'),
+    'Упражнение 2, Жим, подход 4, повторения')
+})
+
+test('only the visible section is current and navigation symbols are decorative', t => {
+  mountJournal(t)
+  for (const button of document.querySelectorAll('nav button')) {
+    click(button)
+    assert.equal(document.querySelectorAll('nav [aria-current="page"]').length, 1)
+    assert.equal(button.getAttribute('aria-current'), 'page')
+    assert.equal(button.querySelector('span').getAttribute('aria-hidden'), 'true')
+  }
+})
+
+test('history delete labels distinguish same-day sessions and cancel restores focus', t => {
+  mountJournal(t, [11, 9].map(hour => ({
+    id: hour, type: 'Силовая', programId: 'b', exercises: [],
+    date: new Date(2026, 3, 10, hour).toISOString(),
+  })))
+  press('◷История')
+  const [first, second] = document.querySelectorAll('.history-card button')
+  assert.match(first.getAttribute('aria-label'), /Силовая.*10\.04\.2026.*11:00/)
+  assert.notEqual(first.getAttribute('aria-label'), second.getAttribute('aria-label'))
+  first.focus()
+  click(first)
+  press('Отмена')
+  assert.equal(document.activeElement, first)
+  assert.equal(data().history.length, 2)
+})
+
 test('D18 starts the chosen program with distinct exercise IDs and empty sets', t => {
   journal(t)
   const workout = draft()

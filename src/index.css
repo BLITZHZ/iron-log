@@ -1,6 +1,8 @@
+@import "./tokens.css";
+
 
 :root {
-  font-family: Inter, Arial, sans-serif;
+  font-family: var(--font-family);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -9,12 +11,12 @@
 }
 
 html {
-  min-width: 320px;
+  min-width: var(--layout-min);
   min-height: 100%;
 }
 
 body {
-  min-width: 320px;
+  min-width: var(--layout-min);
   min-height: 100vh;
 }
 

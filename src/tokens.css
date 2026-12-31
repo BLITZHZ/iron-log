@@ -1,0 +1,151 @@
+/* Shared values. Component-specific geometry stays with its selector. */
+:root {
+
+  /* Palette and surface roles */
+  --color-canvas: #101114;
+  --color-header: #151619;
+  --color-nav: #17181c;
+  --color-card: #1b1d22;
+  --color-choice: #1c1e23;
+  --color-field: #111216;
+  --color-control: #292b31;
+  --color-selected: #303329;
+  --color-dialog-top: #24262b;
+  --color-dialog-bottom: #191a1f;
+  --color-text: #f3f3f5;
+  --color-text-bright: #ffffff;
+  --color-text-secondary: #999ba3;
+  --color-text-muted: #92939c;
+  --color-text-caption: #85868e;
+  --color-text-label: #b5b6be;
+  --color-text-dialog: #a7a9b1;
+  --color-text-form: #b7b8c0;
+  --color-text-cancel: #c2c3ca;
+  --color-accent: #b6f36a;
+  --color-danger: #f07878;
+  --color-danger-fill: #e56f70;
+  --color-on-danger: #190f10;
+  --color-divider: #303138;
+  --color-border-header: #28292e;
+  --color-border-shell: #292a30;
+  --color-border-choice: #34363c;
+  --color-border-dialog: #3a3d43;
+  --color-border-select: #3b3d45;
+  --color-border-control: #41434b;
+  --color-border-dashed: #55575f;
+  --color-border-field: #777983;
+  --color-chart-grid: #35373d;
+
+  /* Shared roles keep their current palette links */
+  --color-on-accent: var(--color-header);
+  --color-success: var(--color-accent);
+  --color-warning: var(--color-danger);
+  --color-focus: var(--color-accent);
+  --color-nav-label: var(--color-text-secondary);
+  --color-border-card: var(--color-divider);
+  --color-overlay: rgba(0, 0, 0, .76);
+  --color-accent-soft: rgba(182, 243, 106, .1);
+  --color-accent-edge: rgba(182, 243, 106, .28);
+  --color-warning-soft: rgba(240, 120, 120, .1);
+  --color-warning-edge: rgba(240, 120, 120, .3);
+
+  /* Type */
+  --font-family: Inter, Arial, sans-serif;
+  --font-9: 9px;
+  --font-10: 10px;
+  --font-11: 11px;
+  --font-12: 12px;
+  --font-13: 13px;
+  --font-14: 14px;
+  --font-15: 15px;
+  --font-16: 16px;
+  --font-17: 17px;
+  --font-18: 18px;
+  --font-20: 20px;
+  --font-21: 21px;
+  --font-22: 22px;
+  --font-23: 23px;
+  --font-24: 24px;
+  --font-25: 25px;
+  --font-27: 27px;
+  --font-28: 28px;
+  --font-29: 29px;
+  --font-38: 38px;
+  --font-40: 40px;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --weight-heavy: 800;
+  --weight-black: 900;
+  --leading-body: 1.5;
+  --leading-dialog: 1.55;
+  --leading-heading: 1.3;
+  --type-nav: var(--font-12);
+  --type-nav-compact: var(--font-11);
+  --type-action: var(--font-12);
+  --type-title: var(--font-27);
+
+  /* Spacing */
+  --space-2: 2px;
+  --space-3: 3px;
+  --space-4: 4px;
+  --space-5: 5px;
+  --space-6: 6px;
+  --space-7: 7px;
+  --space-8: 8px;
+  --space-9: 9px;
+  --space-10: 10px;
+  --space-11: 11px;
+  --space-12: 12px;
+  --space-13: 13px;
+  --space-14: 14px;
+  --space-15: 15px;
+  --space-16: 16px;
+  --space-17: 17px;
+  --space-18: 18px;
+  --space-20: 20px;
+  --space-22: 22px;
+  --space-24: 24px;
+  --space-25: 25px;
+  --space-26: 26px;
+  --space-28: 28px;
+  --page-gutter: var(--space-18);
+  --gap-controls: var(--space-8);
+
+  /* Corners and controls */
+  --radius-7: 7px;
+  --radius-8: 8px;
+  --radius-9: 9px;
+  --radius-10: 10px;
+  --radius-11: 11px;
+  --radius-12: 12px;
+  --radius-13: 13px;
+  --radius-14: 14px;
+  --radius-15: 15px;
+  --radius-16: 16px;
+  --radius-20: 20px;
+  --radius-card: var(--radius-15);
+  --radius-stat: var(--radius-14);
+  --radius-dialog: var(--radius-20);
+  --radius-button: var(--radius-12);
+  --radius-control: var(--radius-11);
+  --target-min: 44px;
+  --target-dialog: 48px;
+  --target-select: 46px;
+  --layout-max: 650px;
+  --layout-min: 320px;
+
+  /* Effects and stacking */
+  --shadow-dialog: 0 22px 70px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .035);
+  --shadow-focus: 0 0 0 3px var(--color-accent-soft);
+  --shadow-current-tab: inset 0 -2px var(--color-accent);
+  --blur-overlay: 5px;
+  --opacity-disabled: .3;
+  --opacity-dialog-disabled: .4;
+  --duration-press: 120ms;
+  --duration-dialog: 140ms;
+  --ease-press: ease;
+  --ease-dialog: ease-out;
+  --layer-header: 5;
+  --layer-nav: 10;
+  --layer-dialog: 100;
+}

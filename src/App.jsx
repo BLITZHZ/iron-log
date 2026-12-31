@@ -543,16 +543,16 @@ function Journal({ storage, session, onSession }) {
             </div>
             <div className="exercise-list">
               {workout.exercises.map((ex, index) => <article className="exercise-card" key={ex.id}>
-                <div className="exercise-heading"><span className="exercise-number">{String(index + 1).padStart(2, '0')}</span><h3>{ex.name}</h3></div>
+                <div className="exercise-heading"><span className="exercise-number">{String(index + 1).padStart(2, '0')}</span><h3 id={`workout-exercise-${index}`}>{ex.name}</h3></div>
                 <div className="set-actions exercise-tools">
-                  <button onClick={() => renameWorkoutExercise(ex.id)}>Изменить название</button>
-                  <button onClick={() => moveWorkoutExercise(ex.id, -1)} disabled={index === 0}>↑ Выше</button>
-                  <button onClick={() => moveWorkoutExercise(ex.id, 1)} disabled={index === workout.exercises.length - 1}>↓ Ниже</button>
+                  <button aria-describedby={`workout-exercise-${index}`} onClick={() => renameWorkoutExercise(ex.id)}>Изменить название</button>
+                  <button aria-describedby={`workout-exercise-${index}`} onClick={() => moveWorkoutExercise(ex.id, -1)} disabled={index === 0}>↑ Выше</button>
+                  <button aria-describedby={`workout-exercise-${index}`} onClick={() => moveWorkoutExercise(ex.id, 1)} disabled={index === workout.exercises.length - 1}>↓ Ниже</button>
                 </div>
-                <label className="weight-label">Рабочий вес<div className="weight-input"><input type="number" inputMode="decimal" placeholder="0" value={ex.weight} onChange={(e) => updateExercise(ex.id, 'weight', e.target.value)} /><span>кг</span></div></label>
+                <label className="weight-label">Рабочий вес<div className="weight-input"><input type="number" inputMode="decimal" aria-label={`Рабочий вес, кг, упражнение ${index + 1}, ${ex.name}`} placeholder="0" value={ex.weight} onChange={(e) => updateExercise(ex.id, 'weight', e.target.value)} /><span>кг</span></div></label>
                 <div className="sets-title"><span>ПОДХОДЫ</span><span>ПОВТОРЕНИЯ</span></div>
-                <div className="sets-list">{ex.reps.map((rep, i) => <div className="set-row" key={i}><span className="set-number">{i + 1}</span><input type="number" inputMode="numeric" placeholder="Повторения" value={rep} onChange={(e) => updateReps(ex.id, i, e.target.value)} /><span className="reps-label">раз</span></div>)}</div>
-                <div className="set-actions"><button onClick={() => addSet(ex.id)}>+ Подход</button><button className="remove-button" onClick={() => removeSet(ex.id)}>− Убрать</button></div>
+                <div className="sets-list">{ex.reps.map((rep, i) => <div className="set-row" key={i}><span className="set-number">{i + 1}</span><input type="number" inputMode="numeric" aria-label={`Упражнение ${index + 1}, ${ex.name}, подход ${i + 1}, повторения`} placeholder="Повторения" value={rep} onChange={(e) => updateReps(ex.id, i, e.target.value)} /><span className="reps-label">раз</span></div>)}</div>
+                <div className="set-actions"><button aria-describedby={`workout-exercise-${index}`} onClick={() => addSet(ex.id)}>+ Подход</button><button aria-describedby={`workout-exercise-${index}`} className="remove-button" onClick={() => removeSet(ex.id)}>− Убрать</button></div>
                 {previousResult(ex.name) && <div className="previous">
                   <span>ПРЕДЫДУЩИЙ РЕЗУЛЬТАТ</span><strong>{displayResult(previousResult(ex.name).weight)} кг · {previousResult(ex.name).reps.join(' / ')}</strong>
                   <span>Текущий результат</span><strong>{displayResult(ex.weight)} кг · {ex.reps.join(' / ')}</strong>
@@ -587,8 +587,8 @@ function Journal({ storage, session, onSession }) {
                   <span className="program-chevron">›</span>
                 </button>
                 <div className="program-item-actions">
-                  <button onClick={() => renameProgram(program)}>Переименовать</button>
-                  <button className="remove-button" onClick={() => deleteProgram(program)}>Удалить</button>
+                  <button aria-label={`Переименовать программу ${program.name}`} onClick={() => renameProgram(program)}>Переименовать</button>
+                  <button className="remove-button" aria-label={`Удалить программу ${program.name}`} onClick={() => deleteProgram(program)}>Удалить</button>
                 </div>
               </article>)}
             </div>
@@ -602,12 +602,12 @@ function Journal({ storage, session, onSession }) {
             <div className="exercise-card program-exercise-card">
               {selectedProgram.exercises.length === 0 ? <div className="empty-program"><p>В этой программе пока нет упражнений.</p><span>Добавь упражнения, чтобы начать тренировку.</span></div> : selectedProgram.exercises.map((name, index) => <div className="program-row" key={`${selectedProgram.id}-${index}`}>
                 <span className="exercise-number">{String(index + 1).padStart(2, '0')}</span>
-                <span className="program-exercise-name">{name}</span>
+                <span id={`program-exercise-${index}`} className="program-exercise-name">{name}</span>
                 <div className="program-exercise-actions">
-                  <button title="Переместить выше" aria-label="Переместить выше" disabled={index === 0} onClick={() => moveProgramExercise(selectedProgram.id, index, -1)}>↑</button>
-                  <button title="Переместить ниже" aria-label="Переместить ниже" disabled={index === selectedProgram.exercises.length - 1} onClick={() => moveProgramExercise(selectedProgram.id, index, 1)}>↓</button>
-                  <button title="Переименовать" aria-label="Переименовать" onClick={() => renameProgramExercise(selectedProgram.id, index)}>✎</button>
-                  <button className="delete-icon" title="Удалить" aria-label="Удалить" onClick={() => removeProgramExercise(selectedProgram.id, index)}>×</button>
+                  <button aria-describedby={`program-exercise-${index}`} title="Переместить выше" aria-label="Переместить выше" disabled={index === 0} onClick={() => moveProgramExercise(selectedProgram.id, index, -1)}>↑</button>
+                  <button aria-describedby={`program-exercise-${index}`} title="Переместить ниже" aria-label="Переместить ниже" disabled={index === selectedProgram.exercises.length - 1} onClick={() => moveProgramExercise(selectedProgram.id, index, 1)}>↓</button>
+                  <button aria-describedby={`program-exercise-${index}`} title="Переименовать" aria-label="Переименовать" onClick={() => renameProgramExercise(selectedProgram.id, index)}>✎</button>
+                  <button aria-describedby={`program-exercise-${index}`} className="delete-icon" title="Удалить" aria-label="Удалить" onClick={() => removeProgramExercise(selectedProgram.id, index)}>×</button>
                 </div>
               </div>)}
               <button className="secondary-button" onClick={() => addProgramExercise(selectedProgram.id)}>+ Добавить упражнение</button>
@@ -621,7 +621,7 @@ function Journal({ storage, session, onSession }) {
           <section className="welcome"><p className="eyebrow">ТВОИ РЕЗУЛЬТАТЫ</p><h2>История</h2><p className="muted">Все завершённые тренировки.</p></section>
           {history.length === 0 ? <div className="empty-state"><span>▤</span><h3>Пока нет тренировок</h3><p>Завершённые тренировки появятся здесь.</p></div> : history.map((item) => <article className="exercise-card history-card" key={item.id}>
             <div className="session-info"><div><h3>{item.type === 'A' || item.type === 'B' ? `Тренировка ${item.type}` : item.type}</h3><span className="muted">{new Date(item.date).toLocaleDateString('ru-RU')}</span></div>
-              <button className="delete-icon" type="button" title="Удалить тренировку" aria-label={`Удалить тренировку ${item.type}`} onClick={() => deleteWorkout(item)}>×</button>
+              <button className="delete-icon" type="button" title="Удалить тренировку" aria-label={`Удалить тренировку ${item.type}, ${new Date(item.date).toLocaleString('ru-RU')}`} onClick={() => deleteWorkout(item)}>×</button>
             </div>
             {item.exercises.map((ex) => <div className="history-row" key={ex.id}><span>{ex.name}</span><strong>{displayResult(ex.weight)} кг · {ex.reps.join(' / ')}</strong></div>)}
           </article>)}
@@ -746,11 +746,11 @@ function Journal({ storage, session, onSession }) {
         </>}
       </main>
 
-      <nav className="bottom-nav">
-        <button className={tab === 'workout' ? 'nav-active' : ''} onClick={() => setTab('workout')}><span>▣</span>Тренировка</button>
-        <button className={tab === 'program' ? 'nav-active' : ''} onClick={() => { setTab('program'); setSelectedProgramId(null) }}><span>☷</span>Программа</button>
-        <button className={tab === 'history' ? 'nav-active' : ''} onClick={() => setTab('history')}><span>◷</span>История</button>
-        <button className={tab === 'analytics' ? 'nav-active' : ''} onClick={() => setTab('analytics')}><span>⌁</span>Аналитика</button>
+      <nav className="bottom-nav" aria-label="Разделы журнала">
+        <button aria-current={tab === 'workout' ? 'page' : undefined} className={tab === 'workout' ? 'nav-active' : ''} onClick={() => setTab('workout')}><span aria-hidden="true">▣</span>Тренировка</button>
+        <button aria-current={tab === 'program' ? 'page' : undefined} className={tab === 'program' ? 'nav-active' : ''} onClick={() => { setTab('program'); setSelectedProgramId(null) }}><span aria-hidden="true">☷</span>Программа</button>
+        <button aria-current={tab === 'history' ? 'page' : undefined} className={tab === 'history' ? 'nav-active' : ''} onClick={() => setTab('history')}><span aria-hidden="true">◷</span>История</button>
+        <button aria-current={tab === 'analytics' ? 'page' : undefined} className={tab === 'analytics' ? 'nav-active' : ''} onClick={() => setTab('analytics')}><span aria-hidden="true">⌁</span>Аналитика</button>
       </nav>
     </div>
     {dialog && <Dialog key={dialog.type} dialog={dialog} close={close} />}
